@@ -1,0 +1,14 @@
+{
+  "name": "Pocket Money - Daily Budget",
+  "short_name": "Pocket Money",
+  "description": "Personal budget, daily spending and savings assistant",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#101b2b",
+  "theme_color": "#101b2b",
+  "orientation": "portrait",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
