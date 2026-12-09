@@ -76,21 +76,21 @@ export default function App() {
     setBusy(true);setNotice('');setShowResend(false);
     try {
       if(authMode==='signup') {
-        const {data,error}=await supabase.auth.signUp({
+        const {data,error}=await Promise.race([supabase.auth.signUp({
           email:auth.email.trim(),
           password:auth.password,
           options:{
             data:{display_name:auth.name.trim()},
             emailRedirectTo:APP_URL
           }
-        });
+        }),new Promise((_,reject)=>setTimeout(()=>reject(new Error('Le serveur ne répond pas. Réessayez dans un instant.')),15000))]);
         if(error) throw error;
         if(data.session && data.user) {
           await supabase.from('profiles').upsert({id:data.user.id,display_name:auth.name.trim(),preferred_language:lang,preferred_currency:currency},{onConflict:'id'});
         }
         setNotice(t.confirmEmail);
       } else {
-        const {error}=await supabase.auth.signInWithPassword({email:auth.email.trim(),password:auth.password});
+        const {error}=await Promise.race([supabase.auth.signInWithPassword({email:auth.email.trim(),password:auth.password}),new Promise((_,reject)=>setTimeout(()=>reject(new Error('Le serveur ne répond pas. Réessayez dans un instant.')),15000))]);
         if(error) throw error;
       }
     } catch(err) {
