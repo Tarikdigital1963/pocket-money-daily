@@ -101,16 +101,24 @@ export default function App() {
     } finally {setBusy(false);}
   }
   async function resendConfirmation() {
-    if (!supabase || !auth.email.trim()) { setNotice(t.email); return; }
+    if (!supabase) { setNotice(t.setupText); return; }
+    if (!auth.email.trim()) { setNotice(t.email); return; }
     setBusy(true);setNotice('');setShowResend(false);
-    const {error}=await supabase.auth.resend({
-      type:'signup',
-      email:auth.email.trim(),
-      options:{emailRedirectTo:APP_URL}
-    });
-    if(error) {setNotice(error.message);setShowResend(true);}
-    else setNotice(t.resendSent);
-    setBusy(false);
+    try {
+      const result = await Promise.race([
+        supabase.auth.resend({
+          type:'signup',
+          email:auth.email.trim(),
+          options:{emailRedirectTo:APP_URL}
+        }),
+        new Promise((_,reject)=>setTimeout(()=>reject(new Error('Délai dépassé. Vérifiez votre connexion puis réessayez.')),15000))
+      ]);
+      if(result.error) throw result.error;
+      setNotice(t.resendSent);
+    } catch(err) {
+      setNotice(err?.message||t.error);
+      setShowResend(true);
+    } finally { setBusy(false); }
   }
   async function oauth(provider) {
     setBusy(true);setNotice('');setShowResend(false);
@@ -175,7 +183,7 @@ export default function App() {
       <button className="social" onClick={()=>oauth('google')} disabled={busy}><b>G</b>{t.google}</button>
       <button className="social" onClick={()=>oauth('facebook')} disabled={busy}><b>f</b>{t.facebook}</button>
       {notice&&<p className="notice" role="status">{notice}</p>}
-      {showResend&&authMode==='login'&&<button className="text-btn" type="button" onClick={resendConfirmation} disabled={busy}>{t.resendEmail}</button>}
+      {authMode==='login'&&<button className="text-btn" type="button" onClick={resendConfirmation} disabled={busy}>{t.resendEmail}</button>}
       <p className="tiny">{t.authHint}</p>
     </section>
   </main>;
