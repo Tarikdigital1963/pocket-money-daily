@@ -7,6 +7,7 @@ const monthStart = () => new Date(new Date().getFullYear(), new Date().getMonth(
 const monthEnd = () => new Date(new Date().getFullYear(), new Date().getMonth()+1, 1).toISOString();
 const todayStart = () => new Date(new Date().getFullYear(),new Date().getMonth(),new Date().getDate()).toISOString();
 const dayCount = () => Math.max(1, Math.ceil((new Date(new Date().getFullYear(),new Date().getMonth()+1,1)-new Date())/86400000));
+const APP_URL = 'https://pocket-money-daily.vercel.app';
 const categories = ['Food','Transport','Housing','Health','Personal','Bills','Leisure','Other'];
 const categoryLabel = (c,t) => ({Food:t.food,Transport:t.transport,Housing:t.fixed,Health:t.needs,Personal:t.needs,Bills:t.fixed,Leisure:t.extras,Other:t.category}[c] || c);
 
@@ -18,6 +19,7 @@ export default function App() {
   const [auth,setAuth] = useState({email:'',password:'',name:''});
   const [busy,setBusy] = useState(false);
   const [notice,setNotice] = useState('');
+  const [showResend,setShowResend] = useState(false);
   const [tab,setTab] = useState('dashboard');
   const [transactions,setTransactions] = useState([]);
   const [goals,setGoals] = useState([]);
@@ -69,22 +71,50 @@ export default function App() {
     setLoading(false);
   }
   async function authenticate(e) {
-    e.preventDefault();setBusy(true);setNotice('');
+    e.preventDefault();
+    if (!supabase) { setNotice(t.setupText); return; }
+    setBusy(true);setNotice('');setShowResend(false);
     try {
       if(authMode==='signup') {
-        const {data,error}=await supabase.auth.signUp({email:auth.email,password:auth.password,options:{data:{display_name:auth.name}}});
+        const {data,error}=await supabase.auth.signUp({
+          email:auth.email.trim(),
+          password:auth.password,
+          options:{
+            data:{display_name:auth.name.trim()},
+            emailRedirectTo:APP_URL
+          }
+        });
         if(error) throw error;
-        if(data.session) await supabase.from('profiles').upsert({id:data.user.id,display_name:auth.name,preferred_language:lang,preferred_currency:currency});
+        if(data.session && data.user) {
+          await supabase.from('profiles').upsert({id:data.user.id,display_name:auth.name.trim(),preferred_language:lang,preferred_currency:currency},{onConflict:'id'});
+        }
         setNotice(t.confirmEmail);
       } else {
-        const {error}=await supabase.auth.signInWithPassword({email:auth.email,password:auth.password});
+        const {error}=await supabase.auth.signInWithPassword({email:auth.email.trim(),password:auth.password});
         if(error) throw error;
       }
-    } catch(err){setNotice(err.message||t.error);} finally{setBusy(false);}
+    } catch(err) {
+      const code=err?.code||'';
+      const message=err?.message||t.error;
+      if(code==='email_not_confirmed'||message.toLowerCase().includes('email not confirmed')) setShowResend(true);
+      setNotice(message);
+    } finally {setBusy(false);}
+  }
+  async function resendConfirmation() {
+    if (!supabase || !auth.email.trim()) { setNotice(t.email); return; }
+    setBusy(true);setNotice('');setShowResend(false);
+    const {error}=await supabase.auth.resend({
+      type:'signup',
+      email:auth.email.trim(),
+      options:{emailRedirectTo:APP_URL}
+    });
+    if(error) {setNotice(error.message);setShowResend(true);}
+    else setNotice(t.resendSent);
+    setBusy(false);
   }
   async function oauth(provider) {
-    setBusy(true);setNotice('');
-    const {error}=await supabase.auth.signInWithOAuth({provider,options:{redirectTo:window.location.origin}});
+    setBusy(true);setNotice('');setShowResend(false);
+    const {error}=await supabase.auth.signInWithOAuth({provider,options:{redirectTo:APP_URL}});
     if(error){setNotice(error.message);setBusy(false);}
   }
   async function signOut(){await supabase.auth.signOut();setTab('dashboard');}
@@ -144,7 +174,9 @@ export default function App() {
       <div className="or"><span>{t.or}</span></div>
       <button className="social" onClick={()=>oauth('google')} disabled={busy}><b>G</b>{t.google}</button>
       <button className="social" onClick={()=>oauth('facebook')} disabled={busy}><b>f</b>{t.facebook}</button>
-      {notice&&<p className="notice">{notice}</p>}<p className="tiny">{t.authHint}</p>
+      {notice&&<p className="notice" role="status">{notice}</p>}
+      {showResend&&authMode==='login'&&<button className="text-btn" type="button" onClick={resendConfirmation} disabled={busy}>{t.resendEmail}</button>}
+      <p className="tiny">{t.authHint}</p>
     </section>
   </main>;
   return <div className="app-shell">
