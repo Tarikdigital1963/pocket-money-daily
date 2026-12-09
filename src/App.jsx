@@ -37,6 +37,10 @@ export default function App() {
   },[lang,rtl]);
   useEffect(() => { localStorage.setItem('pm-currency',currency); },[currency]);
   useEffect(() => {
+    if (!session?.user?.id || !supabase) return;
+    supabase.from('profiles').upsert({id:session.user.id,display_name:session.user.user_metadata?.display_name || session.user.email?.split('@')[0] || null,preferred_language:lang,preferred_currency:currency},{onConflict:'id'}).then(({error})=>{if(error) setNotice(error.message);});
+  },[lang,currency,session?.user?.id]);
+  useEffect(() => {
     const handler = e => { e.preventDefault(); setInstallPrompt(e); };
     window.addEventListener('beforeinstallprompt',handler);
     return () => window.removeEventListener('beforeinstallprompt',handler);
