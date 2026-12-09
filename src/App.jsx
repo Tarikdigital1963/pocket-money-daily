@@ -111,15 +111,15 @@ export default function App() {
     if(error)setNotice(error.message);else await loadData();
   }
   async function deleteTransaction(id){if(!window.confirm(t.delete+'?'))return;const {error}=await supabase.from('transactions').delete().eq('id',id);if(error)setNotice(error.message);else await loadData();}
-  async function install(){if(!installPrompt)return;await installPrompt.prompt();setInstallPrompt(null);}
+  async function install(){if(!installPrompt){setNotice(lang==='fr'?'Ouvrez le menu de votre navigateur puis choisissez « Ajouter à l’écran d’accueil ».':lang==='ar'?'افتح قائمة المتصفح واختر «إضافة إلى الشاشة الرئيسية».':'Open your browser menu and choose “Add to Home screen”.');return;}await installPrompt.prompt();setInstallPrompt(null);}
   const monthTx=useMemo(()=>transactions.filter(x=>x.occurred_at>=monthStart()&&x.occurred_at<monthEnd()),[transactions]);
   const income=monthTx.filter(x=>x.kind==='income').reduce((s,x)=>s+Number(x.amount),0);
   const expenses=monthTx.filter(x=>x.kind==='expense').reduce((s,x)=>s+Number(x.amount),0);
   const spentToday=transactions.filter(x=>x.kind==='expense'&&x.occurred_at>=todayStart()).reduce((s,x)=>s+Number(x.amount),0);
   const plannedIncome=Number(plan?.monthly_income||income);
   const available=Math.max(0,plannedIncome-Number(plan?.fixed_remaining||0)-Number(plan?.savings_target||0));
-  const daily=available/dayCount();
-  const left= Math.max(0,plannedIncome-Number(plan?.fixed_remaining||0)-expenses);
+  const left=Math.max(0,available-expenses);
+  const daily=left/dayCount();
   const allocation=[['food',.50],['transport',.20],['needs',.15],['reserve',.10],['extras',.05]];
   const suggestions=allocation.map(([key,share])=>({key,amount:daily*share}));
   const coachMessage=!plan?t.noPlan:spentToday>daily?t.overspend:t.onTrack;
@@ -146,7 +146,7 @@ export default function App() {
   return <div className="app-shell">
     <header className="topbar"><div className="brand"><span className="brand-mark small">P</span><div><strong>{t.appName}</strong><small>{t.tagline}</small></div></div><div className="top-actions"><select aria-label={t.language} value={lang} onChange={e=>setLang(e.target.value)}><option value="fr">FR</option><option value="en">EN</option><option value="ar">ع</option></select><select aria-label={t.currency} value={currency} onChange={e=>setCurrency(e.target.value)}><option value="MAD">MAD</option><option value="EUR">EUR</option><option value="USD">USD</option></select><button className="ghost" onClick={signOut}>{t.signOut}</button></div></header>
     <main className="main-content">
-      <div className="welcome-row"><div><p className="eyebrow">{t.welcome}</p><h1>{session.user.user_metadata?.display_name||session.user.email?.split('@')[0]}</h1></div>{installPrompt&&<button className="install-btn" onClick={install}>⇩ {t.install}</button>}</div>
+      <div className="welcome-row"><div><p className="eyebrow">{t.welcome}</p><h1>{session.user.user_metadata?.display_name||session.user.email?.split('@')[0]}</h1></div><button className="install-btn" onClick={install}>⇩ {t.install}</button></div>
       <nav className="tabs">{[['dashboard',t.dashboard],['transactions',t.transactions],['budget',t.budget],['savings',t.savings]].map(([id,label])=><button key={id} className={tab===id?'selected':''} onClick={()=>setTab(id)}>{label}</button>)}</nav>
       {notice&&<div className="notice banner" role="status">{notice}<button onClick={()=>setNotice('')}>×</button></div>}
       {tab==='dashboard'&&<>
